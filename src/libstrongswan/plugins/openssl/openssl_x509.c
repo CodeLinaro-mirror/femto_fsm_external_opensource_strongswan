@@ -660,21 +660,13 @@ static private_openssl_x509_t *create_empty()
 }
 
 /**
- * parse an extension containing GENERAL_NAMES into a list
+ * Parse a GENERAL_NAMES structure into a list of identities
  */
-static bool parse_generalNames_ext(linked_list_t *list,
-								   X509_EXTENSION *ext)
+bool openssl_parse_generalNames(GENERAL_NAMES *names, linked_list_t *list)
 {
-	GENERAL_NAMES *names;
 	GENERAL_NAME *name;
 	identification_t *id;
 	int i, num;
-
-	names = X509V3_EXT_d2i(ext);
-	if (!names)
-	{
-		return FALSE;
-	}
 
 	num = sk_GENERAL_NAME_num(names);
 	for (i = 0; i < num; i++)
@@ -685,9 +677,33 @@ static bool parse_generalNames_ext(linked_list_t *list,
 		{
 			list->insert_last(list, id);
 		}
-		GENERAL_NAME_free(name);
+		else
+		{
+			return FALSE;
+		}
 	}
-	sk_GENERAL_NAME_free(names);
+	return TRUE;
+}
+
+/**
+ * parse an extension containing GENERAL_NAMES into a list
+ */
+static bool parse_generalNames_ext(linked_list_t *list,
+								   X509_EXTENSION *ext)
+{
+	GENERAL_NAMES *names;
+
+	names = X509V3_EXT_d2i(ext);
+	if (!names)
+	{
+		return FALSE;
+	}
+	if (!openssl_parse_generalNames(names, list))
+	{
+		sk_GENERAL_NAME_pop_free(names, GENERAL_NAME_free);
+		return FALSE;
+	}
+	sk_GENERAL_NAME_pop_free(names, GENERAL_NAME_free);
 	return TRUE;
 }
 
